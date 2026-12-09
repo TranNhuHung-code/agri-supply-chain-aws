@@ -1,0 +1,35 @@
+CREATE DATABASE IF NOT EXISTS agritrace;
+USE agritrace;
+
+CREATE TABLE IF NOT EXISTS lots (
+    lot_id VARCHAR(64) PRIMARY KEY,
+    product_name VARCHAR(120) NOT NULL,
+    farm_name VARCHAR(120) NOT NULL,
+    origin_region VARCHAR(120) NOT NULL,
+    harvest_date DATE NOT NULL,
+    quantity_kg DECIMAL(10, 2) NOT NULL,
+    current_stage VARCHAR(40) NOT NULL DEFAULT 'HARVESTED',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS supply_chain_events (
+    event_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    lot_id VARCHAR(64) NOT NULL,
+    stage VARCHAR(40) NOT NULL,
+    location VARCHAR(120) NOT NULL,
+    actor VARCHAR(120) NOT NULL,
+    notes TEXT,
+    prev_hash CHAR(64) NOT NULL,
+    event_hash CHAR(64) NOT NULL,
+    recorded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (lot_id) REFERENCES lots(lot_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS certificates (
+    cert_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    lot_id VARCHAR(64) NOT NULL,
+    s3_key VARCHAR(255) NOT NULL,
+    doc_type VARCHAR(60) NOT NULL,
+    uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (lot_id) REFERENCES lots(lot_id) ON DELETE CASCADE
+);

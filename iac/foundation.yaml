@@ -1,0 +1,159 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  AgriTrace Phase 1 Foundation (S3, SQS, SNS, Lambda, CloudWatch Alarm).
+  Uses existing AWS Learner Lab LabRole (does NOT create IAM roles).
+
+Parameters:
+  ProjectTag:
+    Type: String
+    Default: AgriSupplyChain-Phase1
+  OwnerTag:
+    Type: String
+    Default: Team-AgriTrace
+  NotificationEmail:
+    Type: String
+    Description: Email address to receive SNS alerts (must confirm subscription)
+  BucketSuffix:
+    Type: String
+    Description: Unique lowercase suffix for S3 bucket name (e.g., mssv-2026)
+
+Resources:
+  AgriTraceBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub 'agritrace-docs-${BucketSuffix}-${AWS::Region}'
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration:
+        Status: Enabled
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectTag
+        - Key: Owner
+          Value: !Ref OwnerTag
+
+  EventsDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: agritrace-events-dlq
+      MessageRetentionPeriod: 1209600
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectTag
+        - Key: Owner
+          Value: !Ref OwnerTag
+
+  EventsQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: agritrace-events-queue
+      VisibilityTimeout: 60
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt EventsDLQ.Arn
+        maxReceiveCount: 3
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectTag
+        - Key: Owner
+          Value: !Ref OwnerTag
+
+  AlertsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: agritrace-alerts-topic
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectTag
+        - Key: Owner
+          Value: !Ref OwnerTag
+
+  AlertsEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Properties:
+      TopicArn: !Ref AlertsTopic
+      Protocol: email
+      Endpoint: !Ref NotificationEmail
+
+  EventProcessorLambda:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: agritrace-event-processor
+      Runtime: python3.12
+      Handler: index.lambda_handler
+      Role: !Sub 'arn:aws:iam::${AWS::AccountId}:role/LabRole'
+      Timeout: 30
+      MemorySize: 128
+      Environment:
+        Variables:
+          SNS_TOPIC_ARN: !Ref AlertsTopic
+          S3_BUCKET: !Ref AgriTraceBucket
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectTag
+        - Key: Owner
+          Value: !Ref OwnerTag
+      Code:
+        ZipFile: |
+          import hashlib, json, os, boto3
+          SNS_TOPIC_ARN = os.getenv("SNS_TOPIC_ARN", "")
+          S3_BUCKET = os.getenv("S3_BUCKET", "")
+          sns = boto3.client("sns")
+          s3 = boto3.client("s3")
+          def lambda_handler(event, context):
+              for rec in event.get("Records", []):
+                  body = json.loads(rec["body"])
+                  lot_id = body.get("lot_id", "UNKNOWN")
+                  stage = body.get("stage", "UNKNOWN")
+                  if S3_BUCKET:
+                      s3.put_object(
+                          Bucket=S3_BUCKET,
+                          Key=f"audit-logs/{lot_id}/{rec['messageId']}.json",
+                          Body=json.dumps(body),
+                          ContentType="application/json"
+                      )
+                  if SNS_TOPIC_ARN:
+                      sns.publish(
+                          TopicArn=SNS_TOPIC_ARN,
+                          Subject=f"[AgriTrace] Lot {lot_id} -> {stage}",
+                          Message=json.dumps(body, indent=2)
+                      )
+              return {"processed": len(event.get("Records", []))}
+
+  SQSToLambdaMapping:
+    Type: AWS::Lambda::EventSourceMapping
+    Properties:
+      EventSourceArn: !GetAtt EventsQueue.Arn
+      FunctionName: !Ref EventProcessorLambda
+      BatchSize: 5
+      Enabled: true
+
+  LambdaErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: agritrace-lambda-errors-alarm
+      AlarmDescription: Alert when agritrace-event-processor Lambda has errors
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref EventProcessorLambda
+      Statistic: Sum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      AlarmActions:
+        - !Ref AlertsTopic
+
+Outputs:
+  BucketName:
+    Value: !Ref AgriTraceBucket
+  QueueUrl:
+    Value: !Ref EventsQueue
+  TopicArn:
+    Value: !Ref AlertsTopic
+  LambdaName:
+    Value: !Ref EventProcessorLambda
