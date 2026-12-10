@@ -29,8 +29,7 @@ agritrace-aws-phase1/
 │   └── schema.sql           # Script tạo bảng MySQL cho Phase 1
 ├── docs/
 │   ├── WORKLOG.md           # Nhật ký giờ làm hàng tuần (2 thành viên, >= 8h/tuần)
-│   ├── AI_USAGE.md          # Khai báo các phần có AI hỗ trợ & ghi chú để vấn đáp
-│   └── ARCHITECTURE_NOTES.md # Ghi chú vẽ sơ đồ & câu hỏi vấn đáp thường gặp
+|
 ├── evidence/                # Ảnh chụp Console/CLI theo từng tuần (có Account ID, Region, Time)
 │   ├── week1/
 │   ├── week2/

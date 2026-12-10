@@ -46,8 +46,6 @@ Ngoài ra, Thịnh rà soát template iac/foundation.yaml và ghi nhận điểm
 
 Minh chứng GitHub: <Bổ sung ảnh chụp màn hình Swagger UI /docs -> evidence/week1/06-fastapi-local-docs.png>.
 
-Kết quả phần Thịnh: Đang hoàn thiện <.../4> nhiệm vụ đã phân công, tổng <.../8> giờ.
-
 3. KẾT QUẢ THỰC HIỆN — TRẦN NHƯ HƯNG 
 Vai trò: S3, SQS, Lambda, SNS, CloudWatch, Sơ đồ kiến trúc, Worklog & Báo cáo/Demo. Khối lượng kế hoạch: 04 nhiệm vụ chuyên môn, tối thiểu 8 giờ.
 
@@ -83,8 +81,6 @@ DB Security Group	agritrace-db-sg (sg-01097cbfb11983563)	Chỉ mở cổng MySQL
 Tags	Project / Owner	AgriSupplyChain-Phase1 / VoVanThinh-TranNhuHung
 
 Minh chứng GitHub: <Bổ sung ảnh SNS Confirmed, SQS/S3/CloudWatch Logs test và Email -> evidence/week1/...>.
-
-Kết quả phần Hưng: Đang hoàn thiện <.../4> nhiệm vụ đã phân công, tổng <.../8> giờ.
 
 4. HỌP NHÓM VÀ THỐNG NHẤT KIẾN TRÚC / TÍCH HỢP
 Thành viên tham gia: Võ Văn Thịnh, Trần Như Hưng.
@@ -140,8 +136,8 @@ Cả nhóm	Tài liệu tổng quan và hướng dẫn chạy	README.md
 24110341 / 24110231 – Võ Văn Thịnh	Cấu hình Git và biến môi trường mẫu	.gitignore, .env.example
 24110231 / 24110341 – Trần Như Hưng	Template CloudFormation nền tảng	iac/foundation.yaml
 24110231 / 24110341 – Trần Như Hưng	Hàm Lambda xác thực SHA-256	lambda/event_processor/lambda_function.py
-24110231 / 24110341 – Trần Như Hưng	Sơ đồ kiến trúc và ghi chú vấn đáp	docs/architecture.drawio, docs/architecture.png, docs/ARCHITECTURE_NOTES.md
-Cả nhóm	Nhật ký công việc và khai báo AI	docs/WORKLOG.md, docs/AI_USAGE.md
+24110231 / 24110341 – Trần Như Hưng	Sơ đồ kiến trúc	docs/architecture.drawio, docs/architecture.png
+Cả nhóm	Nhật ký công việc và khai báo AI	docs/WORKLOG.md
 24110231 / 24110341 – Trần Như Hưng	Minh chứng LabRole, Stack, S3 Tags	evidence/week1/01-iam-labrole.png, 02-cloudformation-outputs.png, 04-s3-bucket-tags.png
 24110341 / 24110231 – Võ Văn Thịnh	Minh chứng VPC và Security Groups	evidence/week1/03-vpc-security-groups.png
 
