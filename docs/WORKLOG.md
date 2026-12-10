@@ -1,4 +1,3 @@
-<div align="center">
 BÁO CÁO TIẾN ĐỘ TUẦN 1
 ĐỒ ÁN ĐIỆN TOÁN ĐÁM MÂY
 HỆ THỐNG TRUY XUẤT NGUỒN GỐC NÔNG SẢN MINH BẠCH (TRANSPARENT AGRICULTURAL SUPPLY CHAIN — PHASE 1)
@@ -12,7 +11,6 @@ Mã số sinh viên	Họ và tên	Phụ trách
 <24110231 / 24110341>	Trần Như Hưng	Lưu trữ & Sự kiện (S3, SQS, Lambda, SNS), CloudWatch, Sơ đồ & Báo cáo
 TP. Hồ Chí Minh, tháng 12 năm 2026
 
-</div>
 1. MỤC TIÊU VÀ PHẠM VI TUẦN 1
 1.1. Mục tiêu hệ thống
 Xây dựng nền tảng cho hệ thống truy xuất nguồn gốc nông sản minh bạch (Phase 1) trên AWS Learner Lab (us-east-1), sử dụng kiến trúc kết hợp Web API (Elastic Beanstalk và RDS MySQL) và xử lý bất đồng bộ hướng sự kiện (S3, SQS, Lambda, SNS và CloudWatch), làm cơ sở cho định hướng mở rộng IoT (Phase 2), dự báo mùa vụ (Phase 3) và đối chứng chống giả mạo bằng chuỗi băm SHA-256 (Research).
@@ -35,16 +33,17 @@ Sản phẩm: app/main.py, app/db.py, app/Procfile, app/requirements.txt, sql/sc
 Thịnh rà soát 3 bảng dữ liệu trong sql/schema.sql gồm lots, supply_chain_events (chứa cặp prev_hash và event_hash độ dài CHAR(64) phục vụ chuỗi băm SHA-256) và certificates.
 Thịnh kiểm tra cấu trúc FastAPI (các endpoint POST /lots, GET /lots/{lot_id}, POST /lots/{lot_id}/events, POST /lots/{lot_id}/certificates), cấu hình Gunicorn kết hợp Uvicorn trong app/Procfile, đồng thời rà soát cấu hình .gitignore và .env.example để tránh lộ mật khẩu cơ sở dữ liệu lên GitHub.
 
-2.3. Nhiệm vụ 3 — Xác nhận SNS, Test nóng SQS -> Lambda -> S3/SNS và lập Worklog (1.5 giờ)
-Hưng thực hiện xác nhận Email Subscription trên SNS (Confirmed), gửi tin nhắn thử vào hàng đợi agritrace-events-queue để kiểm tra Lambda ghi file vào S3 (audit-logs/...), xuất log ra CloudWatch Logs và gửi thông báo qua SNS.
+2.3. Nhiệm vụ 3 — Xác nhận SNS, Test SQS -> Lambda -> S3/SNS và lập Worklog (1.5 giờ)
+Thực hiện xác nhận Email Subscription trên SNS (Confirmed), gửi tin nhắn thử vào hàng đợi agritrace-events-queue để kiểm tra Lambda ghi file vào S3 (audit-logs/...), xuất log ra CloudWatch Logs và gửi thông báo qua SNS.
 
-Minh chứng GitHub: <Bổ sung ảnh SNS Confirmed, SQS/S3/CloudWatch Logs test và Email -> evidence/week1/...>.
+Minh chứng GitHub: evidence/week1/05-sns-confirmed.png, 07-sqs-send-message.png, evidence/week1/08-s3-audit-log.png, evidence/week1/09-cloudwatch-log.png, evidence/week1/10-sns-email.png
+
 
 2.4. Nhiệm vụ 4 — Chạy thử FastAPI ở local và rà soát iac/foundation.yaml (1.5 giờ)
 Thịnh thiết lập môi trường Python local trong thư mục app/, chạy lệnh uvicorn main:app --reload --port 8000 để kiểm tra endpoint /health và giao diện Swagger UI tại /docs.
 Ngoài ra, Thịnh rà soát template iac/foundation.yaml và ghi nhận điểm cần cập nhật ở Tuần 2–3: đồng bộ hàm kiểm tra băm verify_event_hash từ lambda/event_processor/lambda_function.py vào code Lambda triển khai thực tế trên AWS.
 
-Minh chứng GitHub: <Bổ sung ảnh chụp màn hình Swagger UI /docs -> evidence/week1/06-fastapi-local-docs.png>.
+Minh chứng GitHub: evidence/week1/06-fastapi-local-docs.png.
 
 3. KẾT QUẢ THỰC HIỆN — TRẦN NHƯ HƯNG 
 Vai trò: S3, SQS, Lambda, SNS, CloudWatch, Sơ đồ kiến trúc, Worklog & Báo cáo/Demo. Khối lượng kế hoạch: 04 nhiệm vụ chuyên môn, tối thiểu 8 giờ.
@@ -54,7 +53,7 @@ Hưng tìm hiểu Amazon S3 (Block Public Access, Versioning, Presigned URL), Am
 Hưng khởi tạo repository TranNhuHung-code/agri-supply-chain-aws (commit 58d474a và 22bc356), tổ chức cấu trúc thư mục app/, lambda/, iac/, sql/, docs/ và evidence/week1-4/.
 
 3.2. Nhiệm vụ 2 — Thiết kế và vẽ sơ đồ kiến trúc trên Draw.io (2.5 giờ)
-Sản phẩm: docs/architecture.drawio, docs/architecture.png, docs/ARCHITECTURE_NOTES.md.
+Sản phẩm: docs/architecture.drawio, docs/architecture.png
 
 Hưng thiết kế sơ đồ luồng dữ liệu 12 bước trên nền us-east-1, thể hiện rõ ranh giới Default VPC (Elastic Beanstalk và RDS MySQL), các dịch vụ managed/serverless (S3, SQS, Lambda, SNS, CloudWatch), cùng bộ Tags và LabRole/LabInstanceProfile.
 
@@ -80,7 +79,7 @@ App Security Group	agritrace-app-sg (sg-0e79a40637607e2b4)	Cho phép truy cập 
 DB Security Group	agritrace-db-sg (sg-01097cbfb11983563)	Chỉ mở cổng MySQL 3306 từ nguồn agritrace-app-sg
 Tags	Project / Owner	AgriSupplyChain-Phase1 / VoVanThinh-TranNhuHung
 
-Minh chứng GitHub: <Bổ sung ảnh SNS Confirmed, SQS/S3/CloudWatch Logs test và Email -> evidence/week1/...>.
+Minh chứng GitHub: evidence/week1/03-vpc-security-groups.png
 
 4. HỌP NHÓM VÀ THỐNG NHẤT KIẾN TRÚC / TÍCH HỢP
 Thành viên tham gia: Võ Văn Thịnh, Trần Như Hưng.
@@ -139,7 +138,10 @@ Cả nhóm	Tài liệu tổng quan và hướng dẫn chạy	README.md
 24110231 / 24110341 – Trần Như Hưng	Sơ đồ kiến trúc	docs/architecture.drawio, docs/architecture.png
 Cả nhóm	Nhật ký công việc và khai báo AI	docs/WORKLOG.md
 24110231 / 24110341 – Trần Như Hưng	Minh chứng LabRole, Stack, S3 Tags	evidence/week1/01-iam-labrole.png, 02-cloudformation-outputs.png, 04-s3-bucket-tags.png
-24110341 / 24110231 – Võ Văn Thịnh	Minh chứng VPC và Security Groups	evidence/week1/03-vpc-security-groups.png
+
+24110341 / 24110231 – Võ Văn Thịnh	Minh chứng VPC và Security Groups	evidence/week1/03-vpc-security-groups.png, evidence/week1/05-sns-confirmed.png, evidence/week1/06-fastapi-local-docs.png
+evidence/week1/07-sqs-send-message.png, evidence/week1/08-s3-audit-log.png, evidence/week109-cloudwatch-log.png,
+evidence/week1/10-sns-email.png
 
 6. KẾ HOẠCH TRIỂN KHAI TUẦN 2
 Võ Văn Thịnh — Backend, RDS & Elastic Beanstalk	Trần Như Hưng — S3, SQS, Lambda & Monitoring
