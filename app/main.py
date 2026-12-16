@@ -6,6 +6,8 @@ from typing import Optional
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
+from routers.marketplace import router as marketplace_router
+from routers.orders_qr import router as orders_qr_router
 
 from aws_helpers import (
     compute_event_hash,
@@ -26,6 +28,7 @@ app = FastAPI(
     version="0.2.0",
 )
 app.include_router(orders_qr_router)
+app.include_router(marketplace_router)
 
 
 class LotCreate(BaseModel):
