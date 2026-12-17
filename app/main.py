@@ -1,36 +1,34 @@
-import hashlib
 import json
 import os
 from datetime import date, datetime, timezone
 from typing import Optional
 
-import boto3
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
+from routers.marketplace import router as marketplace_router
+from routers.orders_qr import router as orders_qr_router
 
+from aws_helpers import (
+    compute_event_hash,
+    generate_s3_presigned_url,
+    get_aws_region,
+    get_boto_client,
+    get_s3_bucket,
+    get_sqs_queue_url,
+)
 from db import get_connection, is_db_configured
+from routers.orders_qr import router as orders_qr_router
 
 load_dotenv()
 
-AWS_REGION = os.getenv("AWS_REGION", "us-east-1")
-S3_BUCKET = os.getenv("S3_BUCKET", "")
-SQS_QUEUE_URL = os.getenv("SQS_QUEUE_URL", "")
-
 app = FastAPI(
-    title="AgriTrace Phase 1 API",
-    description="Transparent Agricultural Supply Chain Prototype on AWS Learner Lab",
-    version="0.1.0",
+    title="AgriMarketplace Phase 1 API",
+    description="Agricultural Produce Marketplace & QR Traceability on AWS Learner Lab",
+    version="0.2.0",
 )
-
-
-def get_boto_client(service_name: str):
-    return boto3.client(service_name, region_name=AWS_REGION)
-
-
-def compute_event_hash(payload: dict, prev_hash: str) -> str:
-    canonical = json.dumps({"prev_hash": prev_hash, "payload": payload}, sort_keys=True)
-    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+app.include_router(orders_qr_router)
+app.include_router(marketplace_router)
 
 
 class LotCreate(BaseModel):
@@ -52,7 +50,8 @@ class EventCreate(BaseModel):
 @app.get("/")
 def root():
     return {
-        "service": "AgriTrace Phase 1",
+        "service": "AgriMarketplace Phase 1",
+        "ui": "/ui",
         "docs": "/docs",
         "health": "/health",
     }
@@ -62,10 +61,10 @@ def root():
 def health():
     return {
         "status": "ok",
-        "region": AWS_REGION,
+        "region": get_aws_region(),
         "db_configured": is_db_configured(),
-        "s3_configured": bool(S3_BUCKET),
-        "sqs_configured": bool(SQS_QUEUE_URL),
+        "s3_configured": bool(get_s3_bucket()),
+        "sqs_configured": bool(get_sqs_queue_url()),
     }
 
 
@@ -166,10 +165,11 @@ def add_event(lot_id: str, event: EventCreate):
             )
 
     sqs_message_id = None
-    if SQS_QUEUE_URL:
+    queue_url = get_sqs_queue_url()
+    if queue_url:
         sqs = get_boto_client("sqs")
         resp = sqs.send_message(
-            QueueUrl=SQS_QUEUE_URL,
+            QueueUrl=queue_url,
             MessageBody=json.dumps({**payload, "prev_hash": prev_hash, "event_hash": event_hash}),
         )
         sqs_message_id = resp.get("MessageId")
@@ -188,14 +188,15 @@ async def upload_certificate(
     doc_type: str = Form(default="VietGAP"),
     file: UploadFile = File(...),
 ):
-    if not S3_BUCKET:
+    bucket = get_s3_bucket()
+    if not bucket:
         raise HTTPException(status_code=503, detail="S3_BUCKET chưa được cấu hình.")
 
     s3_key = f"lots/{lot_id}/{file.filename}"
     content = await file.read()
 
     s3 = get_boto_client("s3")
-    s3.put_object(Bucket=S3_BUCKET, Key=s3_key, Body=content, ContentType=file.content_type or "application/octet-stream")
+    s3.put_object(Bucket=bucket, Key=s3_key, Body=content, ContentType=file.content_type or "application/octet-stream")
 
     if is_db_configured():
         with get_connection() as conn:
@@ -205,9 +206,5 @@ async def upload_certificate(
                     (lot_id, s3_key, doc_type),
                 )
 
-    presigned_url = s3.generate_presigned_url(
-        "get_object",
-        Params={"Bucket": S3_BUCKET, "Key": s3_key},
-        ExpiresIn=3600,
-    )
+    presigned_url = generate_s3_presigned_url(s3_key, expires_in=3600)
     return {"message": "Uploaded to S3", "s3_key": s3_key, "presigned_url": presigned_url}
