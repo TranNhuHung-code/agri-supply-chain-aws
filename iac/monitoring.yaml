@@ -1,0 +1,172 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  AgriMarketplace Phase 1 CloudWatch Monitoring (Dashboard + SQS DLQ & RDS CPU Alarms).
+  AWS Learner Lab compliant (no IAM roles/users created; reuses existing SNS topic).
+
+Parameters:
+  ProjectTag:
+    Type: String
+    Default: AgriSupplyChain-Phase1
+  OwnerTag:
+    Type: String
+    Default: VoVanThinh-TranNhuHung
+  DashboardName:
+    Type: String
+    Default: AgriMarketplace-Monitoring
+  LambdaFunctionName:
+    Type: String
+    Default: agritrace-event-processor
+  MainQueueName:
+    Type: String
+    Default: agritrace-events-queue
+  DLQName:
+    Type: String
+    Default: agritrace-events-dlq
+  RDSInstanceId:
+    Type: String
+    Default: agritrace-db
+  EBEnvironmentName:
+    Type: String
+    Default: agritrace-api-env
+  SNSTopicName:
+    Type: String
+    Default: agritrace-alerts-topic
+
+Resources:
+  DLQMessagesAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: agritrace-dlq-messages-alarm
+      AlarmDescription: Alert when any failed SQS message lands in agritrace-events-dlq
+      Namespace: AWS/SQS
+      MetricName: ApproximateNumberOfMessagesVisible
+      Dimensions:
+        - Name: QueueName
+          Value: !Ref DLQName
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !Sub 'arn:aws:sns:${AWS::Region}:${AWS::AccountId}:${SNSTopicName}'
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectTag
+        - Key: Owner
+          Value: !Ref OwnerTag
+
+  RDSHighCPUAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: agritrace-rds-cpu-alarm
+      AlarmDescription: Alert when RDS MySQL CPUUtilization reaches 80 percent or higher
+      Namespace: AWS/RDS
+      MetricName: CPUUtilization
+      Dimensions:
+        - Name: DBInstanceIdentifier
+          Value: !Ref RDSInstanceId
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 80
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !Sub 'arn:aws:sns:${AWS::Region}:${AWS::AccountId}:${SNSTopicName}'
+      Tags:
+        - Key: Project
+          Value: !Ref ProjectTag
+        - Key: Owner
+          Value: !Ref OwnerTag
+
+  AgriMarketplaceDashboard:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: !Ref DashboardName
+      DashboardBody: !Sub |
+        {
+          "widgets": [
+            {
+              "type": "metric",
+              "x": 0,
+              "y": 0,
+              "width": 12,
+              "height": 6,
+              "properties": {
+                "title": "Lambda Event Processor (Invocations, Errors, Duration)",
+                "region": "${AWS::Region}",
+                "stat": "Sum",
+                "period": 300,
+                "metrics": [
+                  ["AWS/Lambda", "Invocations", "FunctionName", "${LambdaFunctionName}"],
+                  [".", "Errors", ".", "."],
+                  [".", "Duration", ".", ".", {"stat": "Average", "yAxis": "right"}]
+                ]
+              }
+            },
+            {
+              "type": "metric",
+              "x": 12,
+              "y": 0,
+              "width": 12,
+              "height": 6,
+              "properties": {
+                "title": "SQS Main Queue & Dead-Letter Queue",
+                "region": "${AWS::Region}",
+                "stat": "Sum",
+                "period": 300,
+                "metrics": [
+                  ["AWS/SQS", "NumberOfMessagesSent", "QueueName", "${MainQueueName}"],
+                  [".", "NumberOfMessagesReceived", ".", "."],
+                  [".", "ApproximateNumberOfMessagesVisible", "QueueName", "${DLQName}", {"stat": "Maximum"}]
+                ]
+              }
+            },
+            {
+              "type": "metric",
+              "x": 0,
+              "y": 6,
+              "width": 12,
+              "height": 6,
+              "properties": {
+                "title": "RDS MySQL (CPU % & Database Connections)",
+                "region": "${AWS::Region}",
+                "stat": "Average",
+                "period": 300,
+                "metrics": [
+                  ["AWS/RDS", "CPUUtilization", "DBInstanceIdentifier", "${RDSInstanceId}"],
+                  [".", "DatabaseConnections", ".", ".", {"yAxis": "right"}]
+                ]
+              }
+            },
+            {
+              "type": "metric",
+              "x": 12,
+              "y": 6,
+              "width": 12,
+              "height": 6,
+              "properties": {
+                "title": "Elastic Beanstalk Environment Health & Requests",
+                "region": "${AWS::Region}",
+                "stat": "Average",
+                "period": 300,
+                "metrics": [
+                  ["AWS/ElasticBeanstalk", "EnvironmentHealth", "EnvironmentName", "${EBEnvironmentName}"],
+                  [".", "ApplicationRequestsTotal", ".", ".", {"stat": "Sum", "yAxis": "right"}]
+                ]
+              }
+            }
+          ]
+        }
+
+Outputs:
+  DashboardName:
+    Value: !Ref AgriMarketplaceDashboard
+  DashboardURL:
+    Value: !Sub 'https://${AWS::Region}.console.aws.amazon.com/cloudwatch/home?region=${AWS::Region}#dashboards:name=${DashboardName}'
+  DLQAlarmName:
+    Value: !Ref DLQMessagesAlarm
+  RDSCPUAlarmName:
+    Value: !Ref RDSHighCPUAlarm

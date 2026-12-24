@@ -417,51 +417,139 @@ def trace_lot_page(lot_id: str):
 
 @router.get("/ui", response_class=HTMLResponse)
 def marketplace_demo_ui():
-    """Minimal interactive Web UI to test S3 photo upload, Orders via SQS, and QR Traceability."""
+    """Interactive Web UI covering all 5 Marketplace features for E2E testing & demo."""
     return """<!doctype html>
 <html lang="vi">
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1"/>
-  <title>AgriMarketplace Demo UI</title>
+  <title>AgriMarketplace — Phase 1 Demo UI</title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 860px; margin: 24px auto; padding: 0 16px; background: #f6f8fa; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+    body { font-family: system-ui, sans-serif; max-width: 1120px; margin: 24px auto; padding: 0 16px; background: #f6f8fa; color: #1f2328; }
+    .topbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 16px; }
     .card { background: #fff; border: 1px solid #d0d7de; border-radius: 10px; padding: 16px; }
-    input, button { width: 100%; box-sizing: border-box; padding: 8px; margin: 6px 0; }
-    button { background: #1f6feb; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; }
-    pre { background: #0d1117; color: #c9d1d9; padding: 10px; border-radius: 6px; overflow-x: auto; font-size: 12px; }
+    .card.wide { grid-column: 1 / -1; }
+    input, select, button { width: 100%; box-sizing: border-box; padding: 8px; margin: 5px 0; border-radius: 6px; border: 1px solid #d0d7de; }
+    button { background: #1f6feb; color: #fff; border: none; cursor: pointer; font-weight: 600; }
+    button.secondary { background: #2da44e; }
+    button.outline { background: #fff; color: #1f6feb; border: 1px solid #1f6feb; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .row > * { flex: 1; }
+    .prod-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-top: 12px; }
+    .prod-item { border: 1px solid #d8dee4; border-radius: 8px; padding: 10px; background: #fafbfc; font-size: 13px; }
+    .prod-item img { width: 100%; height: 120px; object-fit: cover; border-radius: 6px; margin-bottom: 6px; }
+    .badge { display: inline-block; background: #ddf4ff; color: #0969da; padding: 2px 7px; border-radius: 10px; font-size: 11px; font-weight: 600; }
+    pre { background: #0d1117; color: #c9d1d9; padding: 10px; border-radius: 6px; overflow-x: auto; font-size: 12px; max-height: 220px; }
   </style>
 </head>
 <body>
-  <h1>AgriMarketplace — Tuan 2 Demo UI</h1>
-  <p><a href="/docs">Mo Swagger UI (/docs)</a> | <a href="/health">Kiem tra /health</a></p>
+  <div class="topbar">
+    <h1>AgriMarketplace — Phase 1 Web UI</h1>
+    <div><a href="/docs">Swagger UI (/docs)</a> | <a href="/health">Health (/health)</a></div>
+  </div>
+
   <div class="grid">
+    <div class="card wide">
+      <h3>1. Nong San Theo Mua (Seasonal Product Listings — RDS + S3 Presigned URL)</h3>
+      <div class="row">
+        <input id="seasonFilter" placeholder="Loc theo mua vu (vd: Winter-Spring, Summer-Autumn — de trong de xem tat ca)"/>
+        <button style="max-width: 180px" onclick="loadProducts()">Tai danh sach</button>
+      </div>
+      <div id="prodList" class="prod-grid"><small>Bam "Tai danh sach" de lay nong san tu RDS...</small></div>
+    </div>
+
     <div class="card">
-      <h3>1. Upload Anh Nong San (S3 + Presigned URL)</h3>
+      <h3>2. Upload Anh Nong San (S3 + Presigned URL)</h3>
       <input id="pidPhoto" type="number" value="1" placeholder="Product ID"/>
       <input id="photoFile" type="file" accept="image/*"/>
       <button onclick="uploadPhoto()">Upload len S3</button>
       <img id="previewImg" style="max-width:100%;margin-top:8px;display:none;border-radius:6px"/>
       <pre id="photoOut">Chua upload...</pre>
     </div>
+
     <div class="card">
-      <h3>2. Dat Hang (Orders via SQS)</h3>
+      <h3>3. Dat Hang (Orders via SQS -> Lambda -> SNS)</h3>
       <input id="ordPid" type="number" value="1" placeholder="Product ID"/>
-      <input id="ordBuyer" value="Nguyen Van A" placeholder="Ten nguoi mua"/>
+      <input id="ordBuyer" value="Tran Nhu Hung" placeholder="Ten nguoi mua"/>
       <input id="ordEmail" value="buyer@example.com" placeholder="Email nguoi mua"/>
       <input id="ordQty" type="number" value="5" placeholder="So luong (kg)"/>
       <button onclick="placeOrder()">Dat hang qua SQS</button>
+      <button class="outline" onclick="checkLastOrder()">Kiem tra bien nhan S3 (Lambda)</button>
       <pre id="orderOut">Chua dat hang...</pre>
     </div>
+
     <div class="card">
-      <h3>3. Truy Xuat Nguon Goc (QR Code)</h3>
+      <h3>4. Truy Xuat Nguon Goc (QR-Code Traceability)</h3>
       <input id="qrLot" value="LOT-2026-001" placeholder="Lot ID"/>
       <button onclick="loadQr()">Tao ma QR & Mo trang Trace</button>
       <div id="qrBox" style="margin-top:8px"></div>
     </div>
+
+    <div class="card">
+      <h3>5. Danh Gia Nguoi Ban (Seller Ratings — RDS)</h3>
+      <input id="rateSid" type="number" value="1" placeholder="Seller ID"/>
+      <input id="rateBuyer" value="Tran Nhu Hung" placeholder="Ten nguoi mua"/>
+      <select id="rateScore">
+        <option value="5">5 sao — Rat hai long</option>
+        <option value="4">4 sao — Tot</option>
+        <option value="3">3 sao — Binh thuong</option>
+        <option value="2">2 sao — Can cai thien</option>
+        <option value="1">1 sao — Kem</option>
+      </select>
+      <input id="rateComment" value="Nong san tuoi ngon, truy xuat QR ro rang" placeholder="Nhan xet"/>
+      <div class="row">
+        <button class="secondary" onclick="submitRating()">Gui danh gia</button>
+        <button class="outline" onclick="loadRatings()">Xem diem TB</button>
+      </div>
+      <pre id="ratingOut">Chua tai danh gia...</pre>
+    </div>
   </div>
+
   <script>
+    let lastOrderId = '';
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+    async function loadProducts() {
+      const season = document.getElementById('seasonFilter').value.trim();
+      const url = season ? `/products?season=${encodeURIComponent(season)}` : '/products';
+      const box = document.getElementById('prodList');
+      box.innerHTML = '<small>Dang tai...</small>';
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!res.ok) {
+          box.innerHTML = `<small>${esc(data.detail || 'Loi tai san pham')}</small>`;
+          return;
+        }
+        const items = data.products || [];
+        if (!items.length) {
+          box.innerHTML = '<small>Khong co san pham nao phu hop.</small>';
+          return;
+        }
+        box.innerHTML = items.map((p) => `
+          <div class="prod-item">
+            ${p.photo_url ? `<img src="${esc(p.photo_url)}" alt="${esc(p.name)}"/>` : ''}
+            <div><b>#${esc(p.product_id)} ${esc(p.name)}</b></div>
+            <div><span class="badge">${esc(p.season)}</span> ${esc(p.farm_name)} (${esc(p.seller_region)})</div>
+            <div>Gia: <b>${Number(p.price_per_kg).toLocaleString()} VND/kg</b> | Ton: ${esc(p.stock_kg)} kg</div>
+            <div style="margin-top:6px">
+              ${p.lot_id ? `<a href="/trace/${encodeURIComponent(p.lot_id)}" target="_blank">QR ${esc(p.lot_id)}</a> | ` : ''}
+              <a href="#" onclick="pickProduct(${Number(p.product_id)}, '${esc(p.lot_id || '')}'); return false;">Chon dat hang</a>
+            </div>
+          </div>
+        `).join('');
+      } catch (e) {
+        box.innerHTML = `<small>Loi ket noi: ${esc(e.message)}</small>`;
+      }
+    }
+
+    function pickProduct(pid, lotId) {
+      document.getElementById('ordPid').value = pid;
+      document.getElementById('pidPhoto').value = pid;
+      if (lotId) document.getElementById('qrLot').value = lotId;
+    }
+
     async function uploadPhoto() {
       const f = document.getElementById('photoFile').files[0];
       if (!f) return alert('Chon anh truoc!');
@@ -477,6 +565,7 @@ def marketplace_demo_ui():
         img.style.display = 'block';
       }
     }
+
     async function placeOrder() {
       const payload = {
         product_id: Number(document.getElementById('ordPid').value),
@@ -487,13 +576,43 @@ def marketplace_demo_ui():
       };
       const res = await fetch('/orders', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
       const data = await res.json();
+      if (data.order_id) lastOrderId = data.order_id;
       document.getElementById('orderOut').textContent = JSON.stringify(data, null, 2);
     }
+
+    async function checkLastOrder() {
+      if (!lastOrderId) return alert('Hay dat 1 don hang truoc!');
+      const res = await fetch(`/orders/${encodeURIComponent(lastOrderId)}`);
+      const data = await res.json();
+      document.getElementById('orderOut').textContent = JSON.stringify(data, null, 2);
+    }
+
     function loadQr() {
       const lot = encodeURIComponent(document.getElementById('qrLot').value);
       document.getElementById('qrBox').innerHTML =
         `<img src="/lots/${lot}/qr" width="160"/><br><a href="/trace/${lot}" target="_blank">Mo trang /trace/${lot}</a>`;
     }
+
+    async function submitRating() {
+      const sid = Number(document.getElementById('rateSid').value);
+      const payload = {
+        buyer_name: document.getElementById('rateBuyer').value,
+        score: Number(document.getElementById('rateScore').value),
+        comment: document.getElementById('rateComment').value
+      };
+      const res = await fetch(`/sellers/${sid}/ratings`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+      const data = await res.json();
+      document.getElementById('ratingOut').textContent = JSON.stringify(data, null, 2);
+    }
+
+    async function loadRatings() {
+      const sid = Number(document.getElementById('rateSid').value);
+      const res = await fetch(`/sellers/${sid}/ratings`);
+      const data = await res.json();
+      document.getElementById('ratingOut').textContent = JSON.stringify(data, null, 2);
+    }
+
+    loadProducts();
   </script>
 </body>
 </html>"""

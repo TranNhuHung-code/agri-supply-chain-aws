@@ -9,7 +9,7 @@ Parameters:
     Default: AgriSupplyChain-Phase1
   OwnerTag:
     Type: String
-    Default: Team-AgriTrace
+    Default: VoVanThinh-TranNhuHung
   NotificationEmail:
     Type: String
     Description: Email address to receive SNS alerts (must confirm subscription)
@@ -97,30 +97,65 @@ Resources:
           Value: !Ref OwnerTag
       Code:
         ZipFile: |
+          from datetime import datetime, timezone
           import hashlib, json, os, boto3
+
           SNS_TOPIC_ARN = os.getenv("SNS_TOPIC_ARN", "")
           S3_BUCKET = os.getenv("S3_BUCKET", "")
           sns = boto3.client("sns")
           s3 = boto3.client("s3")
+
+          def verify_event_hash(b):
+              expected = b.get("event_hash")
+              if not expected:
+                  return False
+              payload = {k: b.get(k, "" if k == "notes" else None) for k in ("lot_id", "stage", "location", "actor", "notes", "timestamp")}
+              canonical = json.dumps({"prev_hash": b.get("prev_hash", ""), "payload": payload}, sort_keys=True)
+              return hashlib.sha256(canonical.encode("utf-8")).hexdigest() == expected
+
+          def process_order_event(b, msg_id):
+              oid = b.get("order_id", "UNKNOWN")
+              prod = b.get("product_name", "Nong san")
+              buyer = b.get("buyer_name", "Khach hang")
+              email = b.get("buyer_email", "")
+              qty = b.get("quantity_kg", 0)
+              total = b.get("total_price", 0)
+              lot_id = b.get("lot_id", "")
+              ts = datetime.now(timezone.utc).isoformat()
+              print(json.dumps({"message": "Processed marketplace order", "event_type": "ORDER_CREATED", "order_id": oid, "product_name": prod, "buyer_name": buyer, "quantity_kg": qty, "total_price": total, "lot_id": lot_id}, ensure_ascii=False))
+              key = f"orders/{oid}/{msg_id}.json"
+              if S3_BUCKET:
+                  s3.put_object(Bucket=S3_BUCKET, Key=key, Body=json.dumps({**b, "message_id": msg_id, "order_status": "PROCESSED", "processed_at": ts}, indent=2, ensure_ascii=False), ContentType="application/json")
+              if SNS_TOPIC_ARN:
+                  sns.publish(
+                      TopicArn=SNS_TOPIC_ARN,
+                      Subject=f"[AgriMarketplace] New Order #{oid}"[:100],
+                      Message=f"Don hang moi da duoc xu ly qua SQS -> Lambda\nOrder ID: {oid}\nProduct: {prod}\nLot ID: {lot_id or 'N/A'}\nBuyer: {buyer} ({email or 'N/A'})\nQuantity (kg): {qty}\nTotal Price: {total}\nS3 Receipt: s3://{S3_BUCKET}/{key}\nProcessed At: {ts}\n",
+                  )
+
+          def process_lot_event(b, msg_id):
+              lot_id = b.get("lot_id", "UNKNOWN")
+              stage = b.get("stage", "UNKNOWN")
+              ok = verify_event_hash(b)
+              print(json.dumps({"message": "Processed supply chain event", "event_type": b.get("event_type", "LOT_EVENT"), "lot_id": lot_id, "stage": stage, "hash_valid": ok, "event_hash": b.get("event_hash")}, ensure_ascii=False))
+              if S3_BUCKET:
+                  s3.put_object(Bucket=S3_BUCKET, Key=f"audit-logs/{lot_id}/{msg_id}.json", Body=json.dumps({**b, "hash_valid": ok}, indent=2, ensure_ascii=False), ContentType="application/json")
+              if SNS_TOPIC_ARN:
+                  lbl = "VALID" if ok else "HASH_MISMATCH_ALERT"
+                  sns.publish(
+                      TopicArn=SNS_TOPIC_ARN,
+                      Subject=f"[AgriTrace] Lot {lot_id} -> {stage} ({lbl})"[:100],
+                      Message=f"Lot ID: {lot_id}\nStage: {stage}\nLocation: {b.get('location')}\nActor: {b.get('actor')}\nHash Status: {lbl}\nEvent Hash: {b.get('event_hash')}\n",
+                  )
+
           def lambda_handler(event, context):
+              n = 0
               for rec in event.get("Records", []):
-                  body = json.loads(rec["body"])
-                  lot_id = body.get("lot_id", "UNKNOWN")
-                  stage = body.get("stage", "UNKNOWN")
-                  if S3_BUCKET:
-                      s3.put_object(
-                          Bucket=S3_BUCKET,
-                          Key=f"audit-logs/{lot_id}/{rec['messageId']}.json",
-                          Body=json.dumps(body),
-                          ContentType="application/json"
-                      )
-                  if SNS_TOPIC_ARN:
-                      sns.publish(
-                          TopicArn=SNS_TOPIC_ARN,
-                          Subject=f"[AgriTrace] Lot {lot_id} -> {stage}",
-                          Message=json.dumps(body, indent=2)
-                      )
-              return {"processed": len(event.get("Records", []))}
+                  b = json.loads(rec["body"])
+                  mid = rec.get("messageId", "manual-test")
+                  process_order_event(b, mid) if b.get("event_type") == "ORDER_CREATED" else process_lot_event(b, mid)
+                  n += 1
+              return {"statusCode": 200, "processed": n}
 
   SQSToLambdaMapping:
     Type: AWS::Lambda::EventSourceMapping
