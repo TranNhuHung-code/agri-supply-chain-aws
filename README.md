@@ -1,66 +1,119 @@
-# Transparent Agricultural Supply Chain — Phase 1 (AWS Learner Lab)
+# Agricultural Produce Marketplace Connecting Farmers and Buyers — Phase 1
 
-Hệ thống truy xuất nguồn gốc nông sản minh bạch (Phase 1) triển khai trên **AWS Learner Lab** (`us-east-1` / `us-west-2`), sử dụng kiến trúc hướng sự kiện kết hợp xử lý bất đồng bộ.
+**Đồ án môn học:** Điện toán Đám mây (Đợt 2 — HK1 2026–2027)  
+**Nhóm đề tài:** Domain Apps | **Định hướng chuyên đề lớn:** Transparent Agricultural Supply Chain  
+**Giảng viên hướng dẫn:** Huỳnh Xuân Phụng  
+**Thành viên thực hiện:**
+- **Võ Văn Thịnh** (`24110341`) — Hạ tầng RDS MySQL, Elastic Beanstalk, Core Marketplace API, Security Audit & Automation Scripts
+- **Trần Như Hưng** (`24110231`) — Serverless (S3, SQS, Lambda, SNS), CloudWatch Monitoring IaC, QR Traceability, Demo UI & Báo cáo
 
-## 1. Kiến trúc & 6 Dịch vụ AWS
+**Môi trường triển khai:** AWS Learner Lab — Region `us-east-1` (Account ID `2124-0435-8176`)
 
-1. **AWS Elastic Beanstalk (Python FastAPI):** Chạy Web API & giao diện Swagger (`/docs`) quản lý lô nông sản (`Lots`) và sự kiện chuỗi cung ứng (`Events`).
-2. **Amazon RDS (MySQL `db.t3.micro`):** Lưu trữ dữ liệu quan hệ (`lots`, `supply_chain_events`, `certificates`).
-3. **Amazon S3:** Lưu ảnh nông sản và chứng từ kiểm định (VietGAP/GlobalGAP) qua Presigned URL.
-4. **Amazon SQS:** Hàng đợi tin nhắn tách rời (decouple) giữa bước ghi nhận sự kiện trên Web và bước xử lý hậu kỳ.
-5. **AWS Lambda (dùng `LabRole`):** Đọc sự kiện từ SQS, tính toán/xác thực mã băm **SHA-256** (nền tảng chống giả mạo cho hướng Research), ghi log CloudWatch và kích hoạt thông báo.
-6. **Amazon SNS:** Gửi Email thông báo/cảnh báo khi có lô hàng hoàn tất chặng hoặc phát hiện sự cố.
+---
 
-## 2. Cấu trúc thư mục
+## 1. Tài liệu & Sản phẩm bàn giao Phase 1
+
+| Hạng mục | Đường dẫn / Liên kết |
+| :--- | :--- |
+| **Báo cáo tổng kết Phase 1** | [`docs/FINAL_REPORT.md`](docs/FINAL_REPORT.md) |
+| **Sơ đồ kiến trúc hệ thống** | [`docs/architecture.png`](docs/architecture.png) / [`docs/architecture.drawio`](docs/architecture.drawio) |
+| **Kịch bản quay Video Demo (<= 10 phút)** | [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) |
+| **Video Demo (<= 10 phút)** | *`<Cập nhật link Google Drive / YouTube Unlisted sau khi quay Demo Tuần 4>`* |
+| **Nhật ký công việc hàng tuần (Worklogs)** | [Tuần 1](docs/WORKLOG.md) · [Tuần 2](docs/WORKLOG_WEEK2.md) · [Tuần 3](docs/WORKLOG_WEEK3.md) · Tuần 4 *(cập nhật cuối đợt)* |
+| **Ảnh minh chứng Console / CLI** | `evidence/week1/` · `evidence/week2/` · `evidence/week-3/` · `evidence/week-4/` |
+
+---
+
+## 2. Tính năng cốt lõi & 6 Dịch vụ AWS
+
+Hệ thống triển khai đầy đủ 5 tính năng Marketplace trên 6 dịch vụ AWS bắt buộc + CloudWatch Monitoring:
+
+1. **AWS Elastic Beanstalk (`agritrace-api` / `agritrace-api-env`, `LabInstanceProfile`):** Chạy ứng dụng Python FastAPI gồm giao diện Web Demo (`/ui`), Swagger UI (`/docs`), `/health`, API Marketplace (`app/routers/marketplace.py`) và API S3/SQS/QR (`app/routers/orders_qr.py`).
+2. **Amazon RDS MySQL (`agritrace-db`, `db.t3.micro`):** Lưu trữ 7 bảng dữ liệu quan hệ (`sellers`, `products`, `orders`, `seller_ratings`, `lots`, `supply_chain_events`, `certificates`) nằm sau `agritrace-db-sg` (chỉ mở cổng `3306` từ `agritrace-app-sg`).
+3. **Amazon S3 (`agritrace-docs-24110341-24110231-us-east-1`):** Lưu ảnh nông sản (`products/`), chứng từ (`lots/`), biên nhận đơn hàng (`orders/`), audit log SHA-256 (`audit-logs/`) và gói deploy (`deployments/`). Bật `Block Public Access` + `Versioning`, hiển thị ảnh an toàn bằng **Presigned URL**.
+4. **Amazon SQS (`agritrace-events-queue` + DLQ `agritrace-events-dlq`):** Hàng đợi tách rời luồng đặt hàng (`ORDER_CREATED`) và sự kiện chuỗi cung ứng (`LOT_EVENT`), cấu hình `maxReceiveCount = 3`.
+5. **AWS Lambda (`agritrace-event-processor`, `python3.12`, `LabRole`):** Đọc tin nhắn từ SQS, ghi biên nhận đơn hàng hoặc xác thực chuỗi băm **SHA-256** (`verify_event_hash`) lưu lên S3 và kích hoạt thông báo.
+6. **Amazon SNS (`agritrace-alerts-topic`):** Gửi email thông báo đơn hàng mới, cảnh báo giả mạo hash (`HASH_MISMATCH_ALERT`) và cảnh báo CloudWatch Alarms.
+7. **Amazon CloudWatch (`AgriMarketplace-Monitoring`):** Dashboard 4 biểu đồ (Lambda, SQS/DLQ, RDS, Elastic Beanstalk) và 3 Alarms (`agritrace-lambda-errors-alarm`, `agritrace-dlq-messages-alarm`, `agritrace-rds-cpu-alarm`) dựng bằng CloudFormation.
+
+---
+
+## 3. Cấu trúc Repository
 
 ```text
-agritrace-aws-phase1/
-├── app/                     # Source code FastAPI deploy lên Elastic Beanstalk
-│   ├── main.py              # API endpoints (/health, /lots, /lots/{id}/events, S3 upload)
-│   ├── db.py                # Kết nối RDS MySQL
-│   ├── requirements.txt     # Thư viện Python
-│   └── Procfile             # Lệnh khởi chạy Gunicorn + Uvicorn cho Elastic Beanstalk
+agri-supply-chain-aws/
+├── app/
+│   ├── main.py                      # Entrypoint FastAPI (/health, /docs, /lots, mount routers)
+│   ├── db.py                        # Kết nối PyMySQL tới Amazon RDS
+│   ├── aws_helpers.py               # Boto3 clients, S3 Presigned URL & SHA-256 hash helper
+│   ├── routers/
+│   │   ├── marketplace.py           # /sellers, /products (lọc theo mùa), /sellers/{id}/ratings
+│   │   └── orders_qr.py             # /photos/upload, /orders (SQS), /lots/{id}/qr, /trace/{id}, /ui
+│   ├── requirements.txt             # FastAPI, PyMySQL, boto3, segno, ...
+│   └── Procfile                     # Gunicorn + Uvicorn cho Elastic Beanstalk
 ├── lambda/
 │   └── event_processor/
-│       └── lambda_function.py  # Lambda xử lý SQS -> SHA-256 hash -> SNS
+│       └── lambda_function.py       # Xử lý ORDER_CREATED & LOT_EVENT (verify_event_hash)
 ├── iac/
-│   └── foundation.yaml      # CloudFormation template (S3, SQS, SNS, Lambda, CloudWatch Alarm)
+│   ├── foundation.yaml              # CloudFormation: S3, SQS, DLQ, SNS, Lambda, Lambda Alarm
+│   └── monitoring.yaml              # CloudFormation: CloudWatch Dashboard & DLQ/RDS CPU Alarms
+├── scripts/
+│   ├── deploy_eb.ps1                # Tự động đóng gói chuẩn Linux & deploy Elastic Beanstalk
+│   └── e2e_test.py                  # Kiểm thử tự động 11 bước End-to-End trên URL EB
 ├── sql/
-│   └── schema.sql           # Script tạo bảng MySQL cho Phase 1
+│   └── schema.sql                   # Khởi tạo 7 bảng MySQL + dữ liệu mẫu
 ├── docs/
-│   ├── WORKLOG.md           # Nhật ký giờ làm hàng tuần (2 thành viên, >= 8h/tuần)
-|
-├── evidence/                # Ảnh chụp Console/CLI theo từng tuần (có Account ID, Region, Time)
-│   ├── week1/
-│   ├── week2/
-│   ├── week3/
-│   └── week4/
-├── .env.example             # Mẫu biến môi trường (không điền mật khẩu thật vào Git)
+│   ├── FINAL_REPORT.md              # Báo cáo tổng kết Phase 1
+│   ├── DEMO_SCRIPT.md               # Kịch bản quay Video Demo (<= 10 phút)
+│   ├── WORKLOG.md                   # Worklog Tuần 1
+│   ├── WORKLOG_WEEK2.md             # Worklog Tuần 2
+│   ├── WORKLOG_WEEK3.md             # Worklog Tuần 3
+│   ├── architecture.drawio          # File nguồn sơ đồ kiến trúc Draw.io
+│   └── architecture.png             # Ảnh sơ đồ kiến trúc
+├── evidence/
+│   ├── week1/                       # 10 ảnh minh chứng Tuần 1
+│   ├── week2/                       # 15 ảnh minh chứng Tuần 2
+│   ├── week-3/                      # 15 ảnh minh chứng Tuần 3
+│   └── week-4/                      # Ảnh minh chứng kiểm thử cuối, Chi phí & Cleanup Tuần 4
+├── .env.example
 └── .gitignore
 ```
 
-## 3. Ràng buộc AWS Learner Lab (Bắt buộc tuân thủ)
+---
 
-- **Region:** Chỉ dùng `us-east-1` hoặc `us-west-2`.
-- **IAM:** Chỉ dùng **`LabRole`** và **`LabInstanceProfile`** có sẵn. Tuyệt đối **không tạo IAM User/Role mới**.
-- **Giới hạn Compute/EBS:** EC2 từ `nano` đến `large` (khuyên dùng `t3.micro`/`t3.small`), EBS tối đa 100 GB (`gp2`/`gp3`).
-- **Tagging:** Mọi tài nguyên phải gắn tag `Project` và `Owner`.
-- **Chi phí:** Tắt/xóa RDS và Elastic Beanstalk sau mỗi buổi làm; kiểm tra chi phí trước khi End Lab.
+## 4. Hướng dẫn triển khai & Kiểm thử
 
-## 4. Chạy thử Local (Tuần 2)
+### 4.1. Triển khai hạ tầng bằng CloudFormation (IaC)
+1. Deploy [`iac/foundation.yaml`](iac/foundation.yaml) (stack `agritrace-foundation`, `us-east-1`, không chọn IAM Role ở bước Permissions, nhập `NotificationEmail` và `BucketSuffix`), sau đó xác nhận Email SNS.
+2. Tạo RDS MySQL `agritrace-db` (`db.t3.micro`, gắn `agritrace-db-sg`) và nạp [`sql/schema.sql`](sql/schema.sql).
+3. Triển khai `app/` lên Elastic Beanstalk (`agritrace-api-env`, `LabInstanceProfile`, `agritrace-app-sg`) bằng [`scripts/deploy_eb.ps1`](scripts/deploy_eb.ps1).
+4. Deploy [`iac/monitoring.yaml`](iac/monitoring.yaml) (stack `agritrace-monitoring`) để tạo CloudWatch Dashboard và Alarms.
 
-```bash
+### 4.2. Chạy thử Local & Chạy E2E Test
+```powershell
+# Chạy FastAPI ở local
 cd app
 python -m venv .venv
-# Windows: .venv\Scripts\activate
+.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 uvicorn main:app --reload --port 8000
+
+# Chạy kiểm thử tự động 11 bước End-to-End vào URL Elastic Beanstalk
+python scripts/e2e_test.py --base-url http://agritrace-api-env.eba-69zgdm89.us-east-1.elasticbeanstalk.com
 ```
 
-Mở trình duyệt tại `http://localhost:8000/docs` để test API bằng Swagger UI.
+---
 
-## 5. Lộ trình mở rộng (Phases 2–3 & Research)
+## 5. Ràng buộc AWS Learner Lab & Tối ưu chi phí
+- **Region:** Duy nhất `us-east-1`.
+- **IAM:** Chỉ sử dụng `LabRole` và `LabInstanceProfile` có sẵn, tuyệt đối không tạo IAM User/Role mới.
+- **Compute & Storage:** EC2 `t3.micro`, RDS `db.t3.micro`, EBS `gp2`/`gp3` (<= 100 GB).
+- **Tagging:** Toàn bộ tài nguyên gắn `Project=AgriSupplyChain-Phase1` và `Owner=VoVanThinh-TranNhuHung`.
+- **Cost Control:** Đặt Lambda ngoài VPC (tránh chi phí NAT Gateway), tận dụng Serverless pay-per-use (S3/SQS/Lambda/SNS), Stop RDS sau mỗi buổi và Cleanup toàn bộ tài nguyên tốn phí cuối đợt.
 
-- **Phase 2 (IoT):** Thiết bị IoT gửi nhiệt độ/độ ẩm của lô hàng vào cùng SQS Queue (`source = "iot"`) và tái sử dụng Lambda/RDS schema.
-- **Phase 3 (Forecasting):** Xuất dữ liệu lịch sử từ RDS sang S3 để huấn luyện mô hình dự báo giá/nhu cầu theo mùa.
-- **Research (Tamper-proof Traceability):** So sánh mô hình **hash-chain trên RDS + S3** của Phase 1 với kiến trúc sổ cái bất biến (Blockchain / Amazon QLDB-style append-only log) về độ trễ, thông lượng và chi phí trên AWS.
+---
+
+## 6. Lộ trình mở rộng (Phases 2–3 & Research)
+- **Phase 2 (IoT Farming Data):** Gắn dữ liệu cảm biến IoT nông trại (nhiệt độ, độ ẩm, vị trí kho lạnh) vào từng `lot_id` thông qua cùng hàng đợi SQS (`event_type = "IOT_TELEMETRY"`), tái sử dụng Lambda & lược đồ RDS của Phase 1.
+- **Phase 3 (Seasonal Price & Demand Forecasting):** Xuất dữ liệu đơn hàng và sản lượng theo mùa từ RDS sang S3 Data Lake để xây dựng mô hình dự báo giá và nhu cầu nông sản theo mùa vụ.
+- **Research (Tamper-Proof Traceability Models):** Nghiên cứu so sánh mô hình chuỗi băm **SHA-256 trên RDS + S3 Audit Log** (Phase 1) với mô hình lưu trữ sổ cái bất biến (Merkle Tree / Blockchain / Append-only Ledger) về độ trễ ghi nhận, chi phí vận hành trên AWS và khả năng phát hiện sửa đổi dữ liệu.

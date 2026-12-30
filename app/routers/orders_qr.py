@@ -451,16 +451,16 @@ def marketplace_demo_ui():
 
   <div class="grid">
     <div class="card wide">
-      <h3>1. Nong San Theo Mua (Seasonal Product Listings — RDS + S3 Presigned URL)</h3>
+      <h3>1. Nong San Theo Mua</h3>
       <div class="row">
-        <input id="seasonFilter" placeholder="Loc theo mua vu (vd: Winter-Spring, Summer-Autumn — de trong de xem tat ca)"/>
+        <input id="seasonFilter" placeholder="Loc theo mua vu"/>
         <button style="max-width: 180px" onclick="loadProducts()">Tai danh sach</button>
       </div>
       <div id="prodList" class="prod-grid"><small>Bam "Tai danh sach" de lay nong san tu RDS...</small></div>
     </div>
 
     <div class="card">
-      <h3>2. Upload Anh Nong San (S3 + Presigned URL)</h3>
+      <h3>2. Upload Anh Nong San </h3>
       <input id="pidPhoto" type="number" value="1" placeholder="Product ID"/>
       <input id="photoFile" type="file" accept="image/*"/>
       <button onclick="uploadPhoto()">Upload len S3</button>
@@ -469,25 +469,25 @@ def marketplace_demo_ui():
     </div>
 
     <div class="card">
-      <h3>3. Dat Hang (Orders via SQS -> Lambda -> SNS)</h3>
+      <h3>3. Dat Hang</h3>
       <input id="ordPid" type="number" value="1" placeholder="Product ID"/>
       <input id="ordBuyer" value="Tran Nhu Hung" placeholder="Ten nguoi mua"/>
       <input id="ordEmail" value="buyer@example.com" placeholder="Email nguoi mua"/>
       <input id="ordQty" type="number" value="5" placeholder="So luong (kg)"/>
       <button onclick="placeOrder()">Dat hang qua SQS</button>
-      <button class="outline" onclick="checkLastOrder()">Kiem tra bien nhan S3 (Lambda)</button>
+      <button class="outline" onclick="checkLastOrder()">Kiem tra bien nhan S3</button>
       <pre id="orderOut">Chua dat hang...</pre>
     </div>
 
     <div class="card">
-      <h3>4. Truy Xuat Nguon Goc (QR-Code Traceability)</h3>
+      <h3>4. Truy Xuat Nguon Goc </h3>
       <input id="qrLot" value="LOT-2026-001" placeholder="Lot ID"/>
       <button onclick="loadQr()">Tao ma QR & Mo trang Trace</button>
       <div id="qrBox" style="margin-top:8px"></div>
     </div>
 
     <div class="card">
-      <h3>5. Danh Gia Nguoi Ban (Seller Ratings — RDS)</h3>
+      <h3>5. Danh Gia Nguoi Ban </h3>
       <input id="rateSid" type="number" value="1" placeholder="Seller ID"/>
       <input id="rateBuyer" value="Tran Nhu Hung" placeholder="Ten nguoi mua"/>
       <select id="rateScore">
