@@ -18,8 +18,8 @@
 | **Báo cáo tổng kết Phase 1** | [`docs/FINAL_REPORT.md`](docs/FINAL_REPORT.md) |
 | **Sơ đồ kiến trúc hệ thống** | [`docs/architecture.png`](docs/architecture.png) / [`docs/architecture.drawio`](docs/architecture.drawio) |
 | **Kịch bản quay Video Demo (<= 10 phút)** | [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) |
-| **Video Demo (<= 10 phút)** | *`<Cập nhật link Google Drive / YouTube Unlisted sau khi quay Demo Tuần 4>`* |
-| **Nhật ký công việc hàng tuần (Worklogs)** | [Tuần 1](docs/WORKLOG.md) · [Tuần 2](docs/WORKLOG_WEEK2.md) · [Tuần 3](docs/WORKLOG_WEEK3.md) · Tuần 4 *(cập nhật cuối đợt)* |
+| **Video Demo (<= 10 phút)** | [Xem Video Demo trên Google Drive (`VideoDemo.mp4`)](https://drive.google.com/file/d/17kU9JmSZCmfmeMDvyeh5XUyJ1nSEknjv/view?usp=sharing) |
+| **Nhật ký công việc hàng tuần (Worklogs)** | [Tuần 1](docs/WORKLOG.md) · [Tuần 2](docs/WORKLOG_WEEK2.md) · [Tuần 3](docs/WORKLOG_WEEK3.md) · [Tuần 4](docs/WORKLOG_WEEK4.md) |
 | **Ảnh minh chứng Console / CLI** | `evidence/week1/` · `evidence/week2/` · `evidence/week-3/` · `evidence/week-4/` |
 
 ---
@@ -68,6 +68,7 @@ agri-supply-chain-aws/
 │   ├── WORKLOG.md                   # Worklog Tuần 1
 │   ├── WORKLOG_WEEK2.md             # Worklog Tuần 2
 │   ├── WORKLOG_WEEK3.md             # Worklog Tuần 3
+│   ├── WORKLOG_WEEK4.md             # Worklog Tuần 4
 │   ├── architecture.drawio          # File nguồn sơ đồ kiến trúc Draw.io
 │   └── architecture.png             # Ảnh sơ đồ kiến trúc
 ├── evidence/
@@ -109,7 +110,7 @@ python scripts/e2e_test.py --base-url http://agritrace-api-env.eba-69zgdm89.us-e
 - **IAM:** Chỉ sử dụng `LabRole` và `LabInstanceProfile` có sẵn, tuyệt đối không tạo IAM User/Role mới.
 - **Compute & Storage:** EC2 `t3.micro`, RDS `db.t3.micro`, EBS `gp2`/`gp3` (<= 100 GB).
 - **Tagging:** Toàn bộ tài nguyên gắn `Project=AgriSupplyChain-Phase1` và `Owner=VoVanThinh-TranNhuHung`.
-- **Cost Control:** Đặt Lambda ngoài VPC (tránh chi phí NAT Gateway), tận dụng Serverless pay-per-use (S3/SQS/Lambda/SNS), Stop RDS sau mỗi buổi và Cleanup toàn bộ tài nguyên tốn phí cuối đợt.
+- **Cost Control:** Đặt Lambda ngoài VPC (tránh chi phí NAT Gateway), tận dụng Serverless pay-per-use (S3/SQS/Lambda/SNS), Stop RDS sau mỗi buổi và Cleanup toàn bộ tài nguyên tốn phí cuối đợt (**tổng chi phí cuối đợt: `$14.90 / $50.00` — 29.8% ngân sách**).
 
 ---
 

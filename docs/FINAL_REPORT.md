@@ -13,10 +13,10 @@
 
 </div>
 
-| MSSV | Họ và tên | Vai trò chính trong Phase 1 | Tổng giờ công (Tuần 1–3) |
+| MSSV | Họ và tên | Vai trò chính trong Phase 1 | Tổng giờ công (4 tuần) |
 | :--- | :--- | :--- | :---: |
-| `24110341` | **Võ Văn Thịnh** | Amazon RDS MySQL, AWS Elastic Beanstalk, Core Marketplace API (`/sellers`, `/products`, `/ratings`), Security Audit, Automation Scripts (`deploy_eb.ps1`, `e2e_test.py`) & Resource Cleanup | 27.0 giờ *(+ Tuần 4)* |
-| `24110231` | **Trần Như Hưng** | CloudFormation IaC (`foundation.yaml`, `monitoring.yaml`), S3 Photos + Presigned URL, SQS/Lambda/SNS, QR Traceability & Demo UI (`/ui`), CloudWatch Monitoring, Video Demo & Báo cáo | 27.5 giờ *(+ Tuần 4)* |
+| `24110341` | **Võ Văn Thịnh** | Amazon RDS MySQL, AWS Elastic Beanstalk, Core Marketplace API (`/sellers`, `/products`, `/ratings`), Security Audit, Automation Scripts (`deploy_eb.ps1`, `e2e_test.py`) & Kiểm thử tổng thể cuối kỳ | 35.5 giờ |
+| `24110231` | **Trần Như Hưng** | CloudFormation IaC (`foundation.yaml`, `monitoring.yaml`), S3 Photos + Presigned URL, SQS/Lambda/SNS, QR Traceability & Giao diện `/ui`, CloudWatch Monitoring, Video Demo, Resource Cleanup & Báo cáo | 36.5 giờ |
 
 ---
 
@@ -53,8 +53,8 @@ Sơ đồ kiến trúc hệ thống được lưu tại [`docs/architecture.png`
 | Dịch vụ AWS | Tên / ID tài nguyên thực tế | Cấu hình & Vai trò | IaC / Công cụ tạo |
 | :--- | :--- | :--- | :--- |
 | **VPC & Security Groups** | `vpc-06026408b78336e74` (`172.31.0.0/16`), `agritrace-app-sg` (`sg-0e79a40637607e2b4`), `agritrace-db-sg` (`sg-01097cbfb11983563`) | Tách lớp ứng dụng (TCP `80`) và lớp dữ liệu (TCP `3306` chỉ từ `agritrace-app-sg`) | AWS Console + CLI Audit |
-| **AWS Elastic Beanstalk** | App `agritrace-api`, Env `agritrace-api-env` (`e-babbf3rkqg`), `v3` (`Health: Green`) | Python 3.11 (AL2023), chạy FastAPI + Gunicorn/Uvicorn tại `http://agritrace-api-env.eba-69zgdm89.us-east-1.elasticbeanstalk.com` | AWS CLI + `scripts/deploy_eb.ps1` |
-| **Amazon RDS (MySQL)** | `agritrace-db` (`db.t3.micro`), endpoint `agritrace-db.cm0f1rkjy6o7.us-east-1.rds.amazonaws.com` | Cơ sở dữ liệu `agritrace` gồm 7 bảng (`sellers`, `products`, `orders`, `seller_ratings`, `lots`, `supply_chain_events`, `certificates`) | AWS CLI + `sql/schema.sql` |
+| **AWS Elastic Beanstalk** | App `agritrace-api`, Env `agritrace-api-env` (`e-babbf3rkqg`), `v3` -> `v7` (`Health: Green`) | Python 3.11 (AL2023), chạy FastAPI + Gunicorn/Uvicorn tại `http://agritrace-api-env.eba-69zgdm89.us-east-1.elasticbeanstalk.com` *(đã Terminate sau khi quay Demo)* | AWS CLI + `scripts/deploy_eb.ps1` |
+| **Amazon RDS (MySQL)** | `agritrace-db` (`db.t3.micro`), endpoint `agritrace-db.cm0f1rkjy6o7.us-east-1.rds.amazonaws.com` | Cơ sở dữ liệu `agritrace` gồm 7 bảng (`sellers`, `products`, `orders`, `seller_ratings`, `lots`, `supply_chain_events`, `certificates`) *(đã Delete sau khi quay Demo)* | AWS CLI + `sql/schema.sql` |
 | **Amazon S3** | `agritrace-docs-24110341-24110231-us-east-1` | Block Public Access ON, Versioning Enabled; lưu ảnh (`products/`), biên nhận (`orders/`), audit log (`audit-logs/`), gói deploy (`deployments/`) | `iac/foundation.yaml` |
 | **Amazon SQS** | `agritrace-events-queue` & DLQ `agritrace-events-dlq` | `VisibilityTimeout=60s`, `maxReceiveCount=3`, kết nối Event Source Mapping tới Lambda | `iac/foundation.yaml` |
 | **AWS Lambda** | `agritrace-event-processor` (`python3.12`, `LabRole`) | Xử lý `ORDER_CREATED` và `LOT_EVENT` (`verify_event_hash` SHA-256), lưu JSON S3, gửi thông báo SNS | `iac/foundation.yaml` & `lambda_function.py` |
@@ -108,27 +108,36 @@ Chạy `python scripts/e2e_test.py` trực tiếp lên `http://agritrace-api-env
 | 10 | `GET /lots/{lot_id}/qr` & `/trace/{lot_id}` | `PASS` — `qr=200`, `trace=200`, xác thực chuỗi băm `CHAIN_OK=True` |
 | 11 | `POST` & `GET /sellers/{seller_id}/ratings` | `PASS` — Chấm điểm và tính trung bình `avg_score=5.0` (`total=1`) |
 
-### 4.2. Kiểm thử giao diện Web `/ui` & Video Demo Tuần 4
-- **Video Demo (<= 10 phút):** *`<Cập nhật link Video Demo sau khi quay ở Tuần 4>`*
-- **Minh chứng kiểm thử tổng thể cuối kỳ:** *`<Cập nhật ảnh evidence/week-4/01–04 sau buổi test cuối trước khi quay Demo>`*
+### 4.2. Kiểm thử tổng thể cuối kỳ trên phiên bản `v7` & Video Demo Tuần 4
+- **Khắc phục & nâng cấp cuối đợt:** Bổ sung thư viện `cryptography` vào `app/requirements.txt` để xử lý dứt điểm lỗi xác thực `caching_sha2_password` khi RDS MySQL khởi động lại, đồng thời nâng cấp giao diện `/ui` và `/trace/{lot_id}` sang tiếng Việt có dấu trực quan (triển khai Elastic Beanstalk phiên bản **`v7`**, `Status: Ready`, `Health: Green`, Trigger SQS `Enabled` — `evidence/week-4/02-eb-rds-final-healthy.png`).
+- **Kiểm thử hồi quy tổng thể (Overall E2E Test) trên `v7`:** Chạy lại `python scripts/e2e_test.py` trực tiếp lên URL Elastic Beanstalk đạt **`ALL 11/11 E2E CHECKS PASSED`** (`seller_id=5`, `lot_id=LOT-E2E-BF1812`, `product_id=4`, `order_id=ORD-20261231-1E5492`, `new_stock=45.0kg`, `s3_receipts=1`, `CHAIN_OK=True`, `avg_score=5.0` — `evidence/week-4/01-e2e-final-pass.png`).
+- **Video Demo (<= 10 phút):** [VideoDemo.mp4 — Google Drive](https://drive.google.com/file/d/17kU9JmSZCmfmeMDvyeh5XUyJ1nSEknjv/view?usp=sharing)
+- **Minh chứng giao diện & QR trên URL EB thật:** `evidence/week-4/03-eb-ui-5-features.png` và `evidence/week-4/04-eb-qr-traceability.png`.
 
 ---
 
 ## 5. BÁO CÁO CHI PHÍ CUỐI ĐỢT, TỐI ƯU CHI PHÍ VÀ DỌN DẸP TÀI NGUYÊN
 
 ### 5.1. Tổng hợp chi phí cuối đợt (AWS Learner Lab Budget)
-- **Ngân sách được cấp (AWS Learner Lab):** `$100.00`
-- **Tổng chi phí thực tế cuối đợt (`Used $`):** *`<Cập nhật con số chính xác từ AWS Learner Lab sau khi hoàn tất quay Demo & Cleanup>`*
-- **Tỷ lệ sử dụng ngân sách:** *`<Cập nhật % tương ứng>`*
+- **Ngân sách được cấp (AWS Learner Lab):** `$50.00`
+- **Tổng chi phí thực tế cuối đợt (`Used $`):** **`$14.90`** *(ghi nhận lúc `07:10` ngày `01/01/2027` ngay sau khi hoàn tất quay Video Demo — minh chứng: `evidence/week-4/05-final-cost-budget.png`)*
+- **Tỷ lệ sử dụng ngân sách:** **`29.8%`** (còn dư `$35.10`, an toàn tuyệt đối trong hạn mức).
+- **Phân tích nguyên nhân phát sinh chính:** Chi phí tập trung ở 2 dịch vụ tính theo giờ chạy là **Amazon RDS (`db.t3.micro` + 20 GB EBS)** (có 1 đợt AWS tự khởi động lại sau đủ 7 ngày Stop) và **Elastic Beanstalk EC2 (`t3.micro` + Elastic IP)** (có giai đoạn Auto Scaling tự thay thế instance khi phiên Lab kết thúc). Các dịch vụ Serverless (S3, SQS, Lambda, SNS, CloudWatch) hầu như không phát sinh chi phí đáng kể.
 
 ### 5.2. Các biện pháp tối ưu chi phí đã áp dụng
 1. **Chọn cấu hình tối ưu trong giới hạn miễn phí/thấp:** Dùng `db.t3.micro` cho RDS MySQL và `t3.micro` cho Elastic Beanstalk, dung lượng ổ đĩa tối thiểu (`<= 20 GB`).
 2. **Kiến trúc không NAT Gateway:** Đặt `agritrace-event-processor` Lambda ngoài VPC để giao tiếp trực tiếp với S3, SQS, SNS, tiết kiệm chi phí giờ chạy cố định của NAT Gateway (`~$0.045/giờ` + phí xử lý dữ liệu).
 3. **Tận dụng Serverless trả tiền theo lượt dùng:** S3, SQS, Lambda và SNS gần như tốn `$0` khi không có tải.
-4. **Kỷ luật dừng tài nguyên sau mỗi buổi thực hành:** Chủ động Stop RDS (`agritrace-db`) cuối mỗi buổi test (có ảnh minh chứng `evidence/week-3/09-rds-stopped-week3.png`) và bật cảnh báo giám sát để phát hiện khi RDS tự khởi động lại sau 7 ngày.
+4. **Kỷ luật dừng và xóa tài nguyên sau kiểm thử/demo:** Chủ động Stop RDS (`agritrace-db`) cuối mỗi buổi test (`evidence/week-3/09-rds-stopped-week3.png`), dùng CloudWatch Dashboard phát hiện sớm RDS tự bật sau 7 ngày, và thực hiện xóa hoàn toàn các tài nguyên tính phí theo giờ ngay sau khi quay xong Video Demo.
 
 ### 5.3. Kết quả dọn dẹp tài nguyên (Resource Cleanup)
-*`<Cập nhật trạng thái Terminate Elastic Beanstalk agritrace-api-env, Delete/Stop RDS agritrace-db, xác nhận 0 EC2 running và dẫn link ảnh evidence/week-4/05–07 ngay sau khi hoàn tất Cleanup cuối Tuần 4>`*
+Ngay sau khi hoàn tất quay và kiểm tra Video Demo sáng `01/01/2027`, nhóm đã thực hiện dọn dẹp toàn bộ tài nguyên phát sinh chi phí chạy ngầm:
+
+| Tài nguyên AWS | Hành động Cleanup | Trạng thái xác nhận | Minh chứng |
+| :--- | :--- | :--- | :--- |
+| **Elastic Beanstalk (`agritrace-api-env`)** | `Terminate environment` (xóa luôn EC2 & Elastic IP) | `Environment successfully terminated.` (`07:16` ngày `01/01/2027`) | `evidence/week-4/06-cleanup-eb-terminated.png` |
+| **Amazon RDS (`agritrace-db`)** | `Delete DB instance` (bỏ `Create final snapshot`, xóa automated backups) | `Successfully deleted DB instance agritrace-db` (`07:18` ngày `01/01/2027`) | `evidence/week-4/07-cleanup-rds-ec2.png` |
+| **Tài nguyên Serverless (S3, SQS, Lambda, SNS, CloudWatch)** | Giữ nguyên 2 stack `agritrace-foundation` & `agritrace-monitoring` | Chi phí nền `~$0/ngày`, sẵn sàng tái sử dụng cho Phase 2–3 | Đã lưu toàn bộ IaC tại `iac/` |
 
 ---
 
@@ -136,7 +145,7 @@ Chạy `python scripts/e2e_test.py` trực tiếp lên `http://agritrace-api-env
 - **Công cụ sử dụng:** Google Antigravity (`Gemini`).
 - **Phạm vi hỗ trợ của AI:** Tham khảo cấu trúc thư mục repo, gợi ý mã nguồn khung FastAPI/routers, hàm Lambda xử lý đa loại sự kiện, template CloudFormation (`iac/foundation.yaml`, `iac/monitoring.yaml`), script tự động hóa (`deploy_eb.ps1`, `e2e_test.py`) và rà soát bố cục báo cáo/worklog.
 - **Phần sinh viên tự thực hiện và chịu trách nhiệm:** Thiết kế và vẽ sơ đồ kiến trúc Draw.io, tự triển khai và vận hành toàn bộ tài nguyên thật trên AWS Learner Lab (`2124-0435-8176`), xử lý các vấn đề thực tế phát sinh (Trigger SQS tự chuyển `Disabled` sau `End Lab`, chọn thư viện `segno`, khắc phục giới hạn `4096` ký tự `ZipFile`, cấu hình Security Groups, xử lý RDS tự bật sau 7 ngày), chạy kiểm thử E2E thật, quay Video Demo và nắm vững từng dòng cấu hình/mã nguồn để trả lời vấn đáp.
-- **Chi tiết từng prompt và commit theo tuần:** Xem Mục 7 trong [`docs/WORKLOG.md`](WORKLOG.md), [`docs/WORKLOG_WEEK2.md`](WORKLOG_WEEK2.md), [`docs/WORKLOG_WEEK3.md`](WORKLOG_WEEK3.md) và `docs/WORKLOG_WEEK4.md`.
+- **Chi tiết từng prompt và commit theo tuần:** Xem Mục 7 trong [`docs/WORKLOG.md`](WORKLOG.md), [`docs/WORKLOG_WEEK2.md`](WORKLOG_WEEK2.md), [`docs/WORKLOG_WEEK3.md`](WORKLOG_WEEK3.md) và [`docs/WORKLOG_WEEK4.md`](WORKLOG_WEEK4.md).
 
 ---
 
